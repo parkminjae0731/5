@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>피카츄 배구</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+body{background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;margin:0;min-height:100vh;display:flex;justify-content:center;padding:12px}
+.pixel-font{font-family:"Press Start 2P",monospace}
+.retro-btn{box-shadow:0 4px 0 #000;transition:transform .05s}
+.retro-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+canvas{touch-action:none}
+</style>
+</head>
+<body>
+<div class="w-full max-w-4xl flex flex-col items-center">
+  <header class="w-full mb-3 flex justify-between items-center bg-slate-800/80 p-3 rounded-2xl border border-slate-700">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-full bg-yellow-400 flex items-center justify-center text-slate-900 border-2 border-amber-600">⚡</div>
+      <h1 class="text-lg sm:text-2xl font-black text-yellow-400">피카츄 배구</h1>
+    </div>
+    <div class="flex items-center gap-2 text-xs sm:text-sm">
+      <button id="soundToggleBtn" class="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg border border-slate-600">🔊 <span id="soundText" class="hidden sm:inline">사운드 ON</span></button>
+      <button id="pauseBtn" class="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg border border-slate-600">⏸ <span class="hidden sm:inline">일시정지</span></button>
+      <button id="settingsBtn" class="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg border border-slate-600">⚙ <span class="hidden sm:inline">설정</span></button>
+      <button id="helpBtn" class="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold px-3 py-1.5 rounded-lg">❓ 조작법</button>
+    </div>
+  </header>
+
+  <div class="relative w-full aspect-[4/3] max-h-[600px] bg-sky-300 rounded-2xl overflow-hidden border-4 border-slate-700">
+    <canvas id="gameCanvas" width="800" height="600" class="w-full h-full block"></canvas>
+
+    <div id="startOverlay" class="absolute inset-0 bg-slate-950/85 flex flex-col items-center justify-center p-6 text-center z-10">
+      <div class="text-yellow-400 text-3xl sm:text-5xl font-black mb-2 pixel-font">PIKACHU</div>
+      <div class="text-amber-500 text-xl sm:text-3xl font-extrabold mb-6">VOLLEYBALL</div>
+      <div class="flex flex-col sm:flex-row gap-4 w-full max-w-md mb-5">
+        <button id="mode1P" class="retro-btn flex-1 bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black py-3 px-6 rounded-xl border-2 border-black">👤 1인용 (vs AI)</button>
+        <button id="mode2P" class="retro-btn flex-1 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black py-3 px-6 rounded-xl border-2 border-black">👥 2인용 (Local)</button>
+      </div>
+      <div class="mb-4 flex items-center gap-3 bg-slate-800/80 px-4 py-2 rounded-xl border border-slate-700">
+        <span class="text-sm text-slate-300 font-bold">AI 난이도:</span>
+        <button data-diff="easy" class="diff-btn px-3 py-1 text-xs font-bold rounded-lg bg-slate-700 text-slate-300">쉬움</button>
+        <button data-diff="normal" class="diff-btn px-3 py-1 text-xs font-bold rounded-lg bg-amber-500 text-slate-900">보통</button>
+        <button data-diff="hard" class="diff-btn px-3 py-1 text-xs font-bold rounded-lg bg-slate-700 text-slate-300">어려움</button>
+      </div>
+      <div class="text-slate-400 text-xs sm:text-sm">먼저 <span class="text-yellow-400 font-bold">15점</span>을 얻으면 승리!</div>
+    </div>
+
+    <div id="pauseOverlay" class="hidden absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center z-10">
+      <div class="text-4xl font-black text-yellow-400 mb-6 pixel-font">PAUSED</div>
+      <button id="resumeBtn" class="retro-btn bg-emerald-500 text-slate-950 font-black py-3 px-8 rounded-xl border-2 border-black mb-3">게임 재개</button>
+      <button id="quitBtn" class="retro-btn bg-rose-500 text-slate-950 font-black py-3 px-8 rounded-xl border-2 border-black">메인 메뉴로</button>
+    </div>
+
+    <div id="gameOverOverlay" class="hidden absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center z-10 p-6 text-center">
+      <div class="text-xl font-bold text-amber-400 mb-2">MATCH FINISHED!</div>
+      <div id="winnerText" class="text-3xl sm:text-5xl font-black mb-6 pixel-font">PLAYER 1 WIN!</div>
+      <div class="text-slate-300 text-lg mb-8 bg-slate-800 px-6 py-3 rounded-xl border border-slate-700">최종 스코어: <span id="finalScore" class="font-bold text-white"></span></div>
+      <div class="flex gap-4">
+        <button id="restartBtn" class="retro-btn bg-yellow-400 text-slate-950 font-black py-3 px-6 rounded-xl border-2 border-black">🔄 다시 하기</button>
+        <button id="menuBtn" class="retro-btn bg-slate-600 text-white font-black py-3 px-6 rounded-xl border-2 border-black">🏠 메뉴</button>
+      </div>
+    </div>
+
+    <div id="helpModal" class="hidden absolute inset-0 bg-slate-950/90 flex items-center justify-center p-4 z-20">
+      <div class="bg-slate-800 border-2 border-amber-400 rounded-2xl p-5 max-w-lg w-full text-sm">
+        <h3 class="text-lg font-bold text-yellow-400 mb-3">🎮 조작법 (현재 설정)</h3>
+        <div id="helpBody" class="space-y-2"></div>
+        <div class="mt-3 bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl text-xs text-amber-300">
+          💡 점수가 나면 공이 서브하는 쪽 머리 위에 멈춰 있습니다. 위치를 잡고 <b>서브 키</b>(PC) 또는 <b>화면 탭</b>(모바일)으로 공을 떨어뜨리세요. 점프 중 스파이크 키로 강타! 일시정지: P / Esc
+        </div>
+        <button id="closeHelpBtn" class="mt-4 w-full bg-yellow-400 text-slate-950 font-bold py-2 rounded-xl border border-black">확인</button>
+      </div>
+    </div>
+
+    <div id="settingsModal" class="hidden absolute inset-0 bg-slate-950/90 flex items-center justify-center p-3 z-20">
+      <div class="bg-slate-800 border-2 border-amber-400 rounded-2xl p-4 max-w-xl w-full max-h-full overflow-y-auto">
+        <h3 class="text-lg font-bold text-yellow-400 mb-3 border-b border-slate-700 pb-2">⚙ 설정</h3>
+        <div id="bindingList" class="grid grid-cols-2 gap-3 text-xs"></div>
+        <div class="mt-3 text-xs">
+          <div class="flex justify-between mb-1"><span>공 낙하 속도</span><span id="ballSpeedLabel">1.0x</span></div>
+          <input id="ballSpeedRange" type="range" min="0.5" max="1.5" step="0.1" value="1" class="w-full">
+        </div>
+        <div class="mt-3 flex gap-2">
+          <button id="resetBindingsBtn" class="flex-1 bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded-xl border border-black">키 기본값</button>
+          <button id="closeSettingsBtn" class="flex-1 bg-yellow-400 text-slate-950 font-bold py-2 rounded-xl border border-black">확인</button>
+        </div>
+        <div class="mt-2 text-[11px] text-slate-400">키 버튼을 누른 뒤 원하는 키를 누르세요. 이미 쓰는 키면 서로 교환됩니다. (Esc 취소, P는 일시정지 전용)</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="touchControls" class="hidden w-full mt-3 bg-slate-800/80 p-3 rounded-xl border border-slate-700 flex justify-around items-center">
+    <button id="btnTouchLeft" class="w-14 h-14 bg-slate-700 active:bg-yellow-500 rounded-full text-xl border border-slate-500">◀</button>
+    <button id="btnTouchRight" class="w-14 h-14 bg-slate-700 active:bg-yellow-500 rounded-full text-xl border border-slate-500">▶</button>
+    <button id="btnTouchJump" class="w-14 h-14 bg-amber-500 rounded-full text-slate-950 text-xl border border-black">▲</button>
+    <button id="btnTouchSpike" class="w-14 h-14 bg-rose-500 rounded-full text-xl border border-black">⚡</button>
+  </div>
+  <footer class="mt-3 text-xs text-slate-500">Classic Retro Pikachu Volleyball Remake</footer>
+</div>
+
+<script>
+class SoundFX {
+  constructor(){this.ctx=null;this.enabled=true;}
+  tone(type,f0,f1,dur,vol){
+    if(!this.enabled)return;
+    try{
+      if(!this.ctx){const A=window.AudioContext||window.webkitAudioContext;if(A)this.ctx=new A();}
+      if(!this.ctx)return;
+      const t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();
+      o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+      g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.01,t+dur);
+      o.connect(g);g.connect(this.ctx.destination);o.start();o.stop(t+dur);
+    }catch(e){}
+  }
+  playBounce(){this.tone('sine',300,150,.1,.3)}
+  playSpike(){this.tone('sawtooth',600,120,.2,.5)}
+  playScore(){this.tone('triangle',440,660,.4,.3)}
+  playWhistle(){this.tone('sine',1200,1250,.3,.2)}
+}
+const soundFX=new SoundFX();
+
+const CW=800,CH=600,GROUND_Y=520,NET_X=CW/2,NET_W=12,NET_H=160,NET_TOP=GROUND_Y-NET_H;
+const GRAVITY=.55,SCORE_LIMIT=15,PR=36,PSPEED=7.5,JUMP=-13.5,BR=22;
+const canvas=document.getElementById('gameCanvas'),ctx=canvas.getContext('2d');
+
+let isGameRunning=false,isPaused=false,isVsAI=true,aiDifficulty='normal',winner=null;
+let scoreP1=0,scoreP2=0,servingPlayer=1;
+let serveState='waiting',serveTimer=0,ballGravityScale=1;
+const keys={};
+
+const DEFAULT_BINDINGS={
+  p1:{left:'KeyA',right:'KeyD',jump:'KeyW',spike:'Space',serve:'KeyS'},
+  p2:{left:'ArrowLeft',right:'ArrowRight',jump:'ArrowUp',spike:'Enter',serve:'ArrowDown'}
+};
+const ACTIONS=[['left','왼쪽 이동'],['right','오른쪽 이동'],['jump','점프'],['spike','스파이크'],['serve','서브(공 놓기)']];
+function loadBindings(){
+  try{const s=JSON.parse(localStorage.getItem('pikaBindings'));
+    if(s&&s.p1&&s.p2)return{p1:{...DEFAULT_BINDINGS.p1,...s.p1},p2:{...DEFAULT_BINDINGS.p2,...s.p2}};}catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT_BINDINGS));
+}
+function saveBindings(){try{localStorage.setItem('pikaBindings',JSON.stringify(bindings));}catch(e){}}
+let bindings=loadBindings(),rebinding=null;
+function keyLabel(c){const m={ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Space:'Space'};return m[c]||c.replace(/^Key|^Digit/,'');}
+
+const clouds=[{x:50,y:80,speed:.3,scale:1},{x:300,y:120,speed:.2,scale:.8},{x:600,y:60,speed:.4,scale:1.2}];
+
+class Player{
+  constructor(id,x,color,isP2){this.id=id;this.startX=x;this.color=color;this.isP2=isP2;this.facingLeft=isP2;this.radius=PR;this.reset();}
+  reset(){this.x=this.startX;this.y=GROUND_Y;this.vx=0;this.vy=0;this.isGrounded=true;this.isSpiking=false;this.spikeTimer=0;}
+  update(){
+    if(!this.isGrounded)this.vy+=GRAVITY;
+    this.x+=this.vx;this.y+=this.vy;
+    if(this.y>=GROUND_Y){this.y=GROUND_Y;this.vy=0;this.isGrounded=true;}else this.isGrounded=false;
+    if(!this.isP2){
+      if(this.x-this.radius<10)this.x=10+this.radius;
+      if(this.x+this.radius>NET_X-NET_W/2)this.x=NET_X-NET_W/2-this.radius;
+    }else{
+      if(this.x-this.radius<NET_X+NET_W/2)this.x=NET_X+NET_W/2+this.radius;
+      if(this.x+this.radius>CW-10)this.x=CW-10-this.radius;
+    }
+    if(this.spikeTimer>0){this.spikeTimer--;if(this.spikeTimer===0)this.isSpiking=false;}
+  }
+  triggerSpike(){this.isSpiking=true;this.spikeTimer=15;}
+  draw(){
+    ctx.save();ctx.translate(this.x,this.y);
+    const dir=this.facingLeft?-1:1,by=-this.radius;
+    ctx.beginPath();ctx.ellipse(0,0,this.radius*.8,10,0,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,.2)';ctx.fill();
+    ctx.fillStyle='#b45309';ctx.beginPath();
+    ctx.moveTo(-dir*15,by+10);ctx.lineTo(-dir*30,by-10);ctx.lineTo(-dir*25,by-15);ctx.lineTo(-dir*40,by-35);ctx.lineTo(-dir*25,by-30);ctx.lineTo(-dir*10,by);ctx.fill();
+    ctx.fillStyle='#facc15';ctx.beginPath();ctx.moveTo(-dir*25,by-15);ctx.lineTo(-dir*40,by-35);ctx.lineTo(-dir*25,by-30);ctx.fill();
+    for(const s of[-1,1]){
+      ctx.save();ctx.translate(s*dir*12,by-20);ctx.rotate(dir*s*.3);
+      ctx.fillStyle='#facc15';ctx.beginPath();ctx.ellipse(0,-15,7,20,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#0f172a';ctx.beginPath();ctx.ellipse(0,-28,6,7,0,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle='#facc15';ctx.beginPath();ctx.arc(0,by,this.radius,0,Math.PI*2);ctx.fill();
+    ctx.lineWidth=3;ctx.strokeStyle='#eab308';ctx.stroke();
+    ctx.fillStyle='#ef4444';ctx.beginPath();ctx.arc(dir*18,by+6,8,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#0f172a';ctx.beginPath();ctx.arc(dir*12,by-6,5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(dir*14,by-8,2,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#0f172a';ctx.beginPath();ctx.arc(dir*20,by,2,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(dir*18,by+8,4,0,Math.PI);ctx.strokeStyle='#0f172a';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle=this.color;ctx.fillRect(-15,by-28,30,6);
+    if(this.isSpiking){ctx.beginPath();ctx.arc(0,by,this.radius+8,0,Math.PI*2);ctx.strokeStyle='#f59e0b';ctx.lineWidth=4;ctx.stroke();}
+    ctx.restore();
+  }
+}
+
+class Ball{
+  constructor(){this.radius=BR;this.reset(1);}
+  reset(sp){this.x=sp===1?CW/4:CW*3/4;this.y=180;this.vx=0;this.vy=.5;this.rotation=0;this.trail=[];}
+  update(){
+    this.vy+=GRAVITY*.75*ballGravityScale;
+    this.x+=this.vx;this.y+=this.vy;this.rotation+=this.vx*.05;
+    if(Math.abs(this.vx)>8||Math.abs(this.vy)>8){this.trail.push({x:this.x,y:this.y,alpha:.6});if(this.trail.length>5)this.trail.shift();}
+    else if(this.trail.length)this.trail.shift();
+    if(this.x-this.radius<0){this.x=this.radius;this.vx=-this.vx*.85;soundFX.playBounce();}
+    if(this.x+this.radius>CW){this.x=CW-this.radius;this.vx=-this.vx*.85;soundFX.playBounce();}
+    if(this.y-this.radius<0){this.y=this.radius;this.vy=-this.vy*.8;}
+    const nl=NET_X-NET_W/2,nr=NET_X+NET_W/2;
+    if(this.y+this.radius>NET_TOP){
+      if(this.x+this.radius>nl&&this.x<NET_X&&this.vx>0){this.x=nl-this.radius;this.vx=-this.vx*.7;soundFX.playBounce();}
+      else if(this.x-this.radius<nr&&this.x>NET_X&&this.vx<0){this.x=nr+this.radius;this.vx=-this.vx*.7;soundFX.playBounce();}
+      if(this.x>nl-5&&this.x<nr+5&&this.y+this.radius>=NET_TOP&&this.y<NET_TOP+15){this.y=NET_TOP-this.radius;this.vy=-Math.abs(this.vy)*.8;soundFX.playBounce();}
+    }
+  }
+  draw(){
+    this.trail.forEach(t=>{ctx.beginPath();ctx.arc(t.x,t.y,this.radius,0,Math.PI*2);ctx.fillStyle='rgba(239,68,68,'+t.alpha+')';ctx.fill();});
+    ctx.save();ctx.translate(this.x,this.y);ctx.rotate(this.rotation);
+    ctx.beginPath();ctx.arc(0,0,this.radius,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
+    ctx.beginPath();ctx.arc(0,0,this.radius,Math.PI,Math.PI*2);ctx.fillStyle='#ef4444';ctx.fill();
+    ctx.fillStyle='#0f172a';ctx.fillRect(-this.radius,-2,this.radius*2,4);
+    ctx.beginPath();ctx.arc(0,0,this.radius*.35,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(0,0,this.radius*.22,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
+    ctx.beginPath();ctx.arc(0,0,this.radius,0,Math.PI*2);ctx.strokeStyle='#0f172a';ctx.lineWidth=2.5;ctx.stroke();
+    ctx.restore();
+  }
+}
+
+const p1=new Player(1,180,'#ef4444',false),p2=new Player(2,620,'#3b82f6',true),ball=new Ball();
+
+function releaseServe(){
+  if(serveState!=='waiting')return;
+  serveState='playing';ball.vx=0;ball.vy=.5;soundFX.playWhistle();
+}
+function tryServe(pid){if(serveState==='waiting'&&servingPlayer===pid)releaseServe();}
+
+function updateAI(){
+  if(!isVsAI||winner)return;
+  if(serveState==='waiting'&&servingPlayer===2){if(++serveTimer>70)releaseServe();}
+  if(serveState==='waiting'){p2.vx=0;return;}
+  let cap=PSPEED*.8,off=34,jp=.6;
+  if(aiDifficulty==='easy'){cap=PSPEED*.6;off=22;jp=.35;}else if(aiDifficulty==='hard'){cap=PSPEED*.95;off=40;jp=.9;}
+  // 공 착지 지점 예측 (머리 높이까지)
+  let bx=ball.x,by=ball.y,bvx=ball.vx,bvy=ball.vy;
+  const hitY=GROUND_Y-70;
+  for(let i=0;i<300&&by<hitY;i++){
+    bvy+=GRAVITY*.75*ballGravityScale;bx+=bvx;by+=bvy;
+    if(bx<BR||bx>CW-BR){bvx=-bvx*.85;bx=Math.max(BR,Math.min(CW-BR,bx));}
+  }
+  if(ball.x>NET_X||bx>NET_X){
+    // 공보다 오른쪽에 서야 공이 상대편(왼쪽)으로 날아감
+    const tx=Math.min(CW-10-PR,Math.max(NET_X+NET_W/2+PR,bx+off));
+    if(p2.x<tx-6)p2.vx=cap;else if(p2.x>tx+6)p2.vx=-cap;else p2.vx=0;
+    const dx=Math.abs(p2.x-ball.x),dy=p2.y-ball.y;
+    if(p2.isGrounded&&ball.vy>0&&dx<90&&dy>120&&dy<240&&Math.random()<jp){p2.vy=JUMP;p2.isGrounded=false;}
+    if(!p2.isGrounded&&Math.hypot(ball.x-p2.x,ball.y-(p2.y-PR))<95)p2.triggerSpike();
+  }else{
+    if(p2.x<610)p2.vx=PSPEED*.5;else if(p2.x>630)p2.vx=-PSPEED*.5;else p2.vx=0;
+  }
+}
+
+function checkPlayerBallCollision(p){
+  const hy=p.y-p.radius,dx=ball.x-p.x,dy=ball.y-hy,d=Math.hypot(dx,dy);
+  if(d<p.radius+ball.radius){
+    const a=Math.atan2(dy,dx);let pw=11;
+    if(p.isSpiking){pw=18;soundFX.playSpike();}else soundFX.playBounce();
+    ball.vx=Math.cos(a)*pw;ball.vy=Math.sin(a)*pw;
+    if(ball.vy>-3)ball.vy=-6;
+    const o=p.radius+ball.radius-d;ball.x+=Math.cos(a)*o;ball.y+=Math.sin(a)*o;
+  }
+}
+
+function checkPointScored(){
+  if(ball.y+ball.radius>=GROUND_Y){
+    soundFX.playScore();
+    if(ball.x<NET_X){scoreP2++;servingPlayer=1;}else{scoreP1++;servingPlayer=2;}
+    if(scoreP1>=SCORE_LIMIT||scoreP2>=SCORE_LIMIT)endGame();else resetRound();
+  }
+}
+function resetRound(){p1.reset();p2.reset();ball.reset(servingPlayer);serveState='waiting';serveTimer=0;}
+function endGame(){
+  isGameRunning=false;winner=scoreP1>=SCORE_LIMIT?1:2;
+  const w=document.getElementById('winnerText');
+  w.textContent=winner===1?'PLAYER 1 WIN!':(isVsAI?'COMPUTER WIN!':'PLAYER 2 WIN!');
+  w.className='text-3xl sm:text-5xl font-black mb-6 pixel-font '+(winner===1?'text-red-400':'text-blue-400');
+  document.getElementById('finalScore').textContent=scoreP1+' - '+scoreP2;
+  document.getElementById('gameOverOverlay').classList.remove('hidden');
+}
+
+function handleControls(){
+  const b1=bindings.p1;p1.vx=0;
+  if(keys[b1.left])p1.vx=-PSPEED;
+  if(keys[b1.right])p1.vx=PSPEED;
+  if(keys[b1.jump]&&p1.isGrounded){p1.vy=JUMP;p1.isGrounded=false;}
+  if(keys[b1.spike])p1.triggerSpike();
+  if(keys[b1.serve])tryServe(1);
+  if(!isVsAI){
+    const b2=bindings.p2;p2.vx=0;
+    if(keys[b2.left])p2.vx=-PSPEED;
+    if(keys[b2.right])p2.vx=PSPEED;
+    if(keys[b2.jump]&&p2.isGrounded){p2.vy=JUMP;p2.isGrounded=false;}
+    if(keys[b2.spike])p2.triggerSpike();
+    if(keys[b2.serve])tryServe(2);
+  }
+}
+
+window.addEventListener('keydown',e=>{
+  if(rebinding){
+    e.preventDefault();
+    if(e.code!=='Escape'&&e.code!=='KeyP'){
+      const{pid,act}=rebinding,old=bindings[pid][act];
+      for(const p of['p1','p2'])for(const a in bindings[p])if(bindings[p][a]===e.code)bindings[p][a]=old;
+      bindings[pid][act]=e.code;saveBindings();
+    }
+    rebinding=null;renderBindings();return;
+  }
+  if(isGameRunning&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+  keys[e.code]=true;
+  if(e.code==='KeyP'||e.code==='Escape')togglePause();
+});
+window.addEventListener('keyup',e=>{keys[e.code]=false;});
+
+function bindTouch(id,getKey){
+  const b=document.getElementById(id);
+  b.addEventListener('touchstart',e=>{e.preventDefault();keys[getKey()]=true;});
+  b.addEventListener('touchend',e=>{e.preventDefault();keys[getKey()]=false;});
+}
+bindTouch('btnTouchLeft',()=>bindings.p1.left);
+bindTouch('btnTouchRight',()=>bindings.p1.right);
+bindTouch('btnTouchJump',()=>bindings.p1.jump);
+bindTouch('btnTouchSpike',()=>bindings.p1.spike);
+if('ontouchstart' in window)document.getElementById('touchControls').classList.remove('hidden');
+canvas.addEventListener('pointerdown',()=>{
+  if(isGameRunning&&!isPaused&&serveState==='waiting'&&!(isVsAI&&servingPlayer===2))releaseServe();
+});
+
+function drawBackground(){
+  const g=ctx.createLinearGradient(0,0,0,GROUND_Y);g.addColorStop(0,'#38bdf8');g.addColorStop(1,'#bae6fd');
+  ctx.fillStyle=g;ctx.fillRect(0,0,CW,GROUND_Y);
+  ctx.beginPath();ctx.arc(CW/2,70,45,0,Math.PI*2);ctx.fillStyle='#fef08a';ctx.fill();
+  clouds.forEach(c=>{
+    c.x+=c.speed;if(c.x>CW+80)c.x=-80;
+    ctx.save();ctx.translate(c.x,c.y);ctx.scale(c.scale,c.scale);ctx.fillStyle='rgba(255,255,255,.85)';
+    ctx.beginPath();ctx.arc(0,0,20,0,Math.PI*2);ctx.arc(20,-10,25,0,Math.PI*2);ctx.arc(45,0,20,0,Math.PI*2);ctx.fill();ctx.restore();
+  });
+  ctx.fillStyle='#fde047';ctx.fillRect(0,GROUND_Y,CW,CH-GROUND_Y);
+  ctx.fillStyle='#eab308';ctx.fillRect(0,GROUND_Y,CW,8);
+  ctx.fillStyle='#cbd5e1';ctx.fillRect(NET_X-NET_W/2,NET_TOP,NET_W,NET_H);
+  ctx.strokeStyle='#64748b';ctx.lineWidth=2;ctx.strokeRect(NET_X-NET_W/2,NET_TOP,NET_W,NET_H);
+  ctx.strokeStyle='rgba(100,116,139,.4)';ctx.lineWidth=1;
+  for(let y=NET_TOP+10;y<GROUND_Y;y+=12){ctx.beginPath();ctx.moveTo(NET_X-NET_W/2,y);ctx.lineTo(NET_X+NET_W/2,y);ctx.stroke();}
+  ctx.fillStyle='#ef4444';ctx.fillRect(NET_X-NET_W/2-2,NET_TOP-4,NET_W+4,8);
+}
+
+function drawScoreBoard(){
+  ctx.save();ctx.font='24px "Press Start 2P", monospace';
+  ctx.fillStyle='#ef4444';ctx.textAlign='left';ctx.fillText('1P: '+scoreP1,40,50);
+  ctx.fillStyle='#3b82f6';ctx.textAlign='right';ctx.fillText((isVsAI?'COM':'2P')+': '+scoreP2,CW-40,50);
+  ctx.font='12px "Press Start 2P", monospace';ctx.fillStyle='#0f172a';ctx.textAlign='center';
+  ctx.fillText(isVsAI?'VS AI ('+aiDifficulty.toUpperCase()+')':'2 PLAYER LOCAL',CW/2,30);
+  if(isGameRunning&&serveState==='waiting'){
+    const human=!(isVsAI&&servingPlayer===2);
+    const who=servingPlayer===1?'1P':(isVsAI?'COM':'2P');
+    const k=keyLabel(servingPlayer===1?bindings.p1.serve:bindings.p2.serve);
+    ctx.font='bold 18px sans-serif';
+    ctx.fillText(human?who+' 서브: ['+k+'] 키로 공 놓기 (또는 화면 탭)':'COM 서브 준비 중...',CW/2,115);
+  }
+  ctx.restore();
+}
+
+function gameLoop(){
+  if(isGameRunning&&!isPaused){
+    handleControls();updateAI();
+    p1.update();p2.update();
+    if(serveState==='waiting'){
+      // 공은 서브 위치에 고정 (캐릭터가 움직여도 따라가지 않음)
+      ball.y=180;ball.vx=0;ball.vy=0;
+    }else{
+      ball.update();checkPlayerBallCollision(p1);checkPlayerBallCollision(p2);checkPointScored();
+    }
+  }
+  ctx.clearRect(0,0,CW,CH);
+  drawBackground();p1.draw();p2.draw();ball.draw();drawScoreBoard();
+  requestAnimationFrame(gameLoop);
+}
+
+const $=id=>document.getElementById(id);
+function startGame(vsAI){
+  isVsAI=vsAI;scoreP1=0;scoreP2=0;servingPlayer=1;winner=null;
+  p1.reset();p2.reset();ball.reset(1);serveState='waiting';serveTimer=0;
+  ['startOverlay','gameOverOverlay','pauseOverlay'].forEach(i=>$(i).classList.add('hidden'));
+  isGameRunning=true;isPaused=false;
+}
+function togglePause(){
+  if(!isGameRunning)return;
+  isPaused=!isPaused;$('pauseOverlay').classList.toggle('hidden',!isPaused);
+}
+$('mode1P').onclick=()=>startGame(true);
+$('mode2P').onclick=()=>startGame(false);
+$('pauseBtn').onclick=togglePause;$('resumeBtn').onclick=togglePause;
+$('quitBtn').onclick=()=>{isGameRunning=false;isPaused=false;$('pauseOverlay').classList.add('hidden');$('startOverlay').classList.remove('hidden');};
+$('restartBtn').onclick=()=>startGame(isVsAI);
+$('menuBtn').onclick=()=>{$('gameOverOverlay').classList.add('hidden');$('startOverlay').classList.remove('hidden');};
+document.querySelectorAll('.diff-btn').forEach(b=>b.addEventListener('click',e=>{
+  document.querySelectorAll('.diff-btn').forEach(x=>x.className='diff-btn px-3 py-1 text-xs font-bold rounded-lg bg-slate-700 text-slate-300');
+  e.target.className='diff-btn px-3 py-1 text-xs font-bold rounded-lg bg-amber-500 text-slate-900';
+  aiDifficulty=e.target.dataset.diff;
+}));
+$('soundToggleBtn').onclick=()=>{
+  soundFX.enabled=!soundFX.enabled;
+  $('soundToggleBtn').firstChild.textContent=soundFX.enabled?'🔊 ':'🔇 ';
+  $('soundText').textContent=soundFX.enabled?'사운드 ON':'사운드 OFF';
+};
+
+function renderHelp(){
+  const row=(t,c,p)=>'<div class="bg-slate-900 p-3 rounded-xl border border-slate-700"><div class="font-bold '+c+' mb-1">'+t+'</div><div class="text-xs text-slate-300 grid grid-cols-2 gap-1">'+
+    ACTIONS.map(([a,l])=>'<div>'+l+': <kbd class="px-1.5 bg-slate-700 rounded border border-slate-600">'+keyLabel(bindings[p][a])+'</kbd></div>').join('')+'</div></div>';
+  $('helpBody').innerHTML=row('1P (레드)','text-yellow-400','p1')+row('2P (블루)','text-sky-400','p2');
+}
+$('helpBtn').onclick=()=>{if(isGameRunning&&!isPaused)togglePause();renderHelp();$('helpModal').classList.remove('hidden');};
+$('closeHelpBtn').onclick=()=>$('helpModal').classList.add('hidden');
+
+function renderBindings(){
+  const box=$('bindingList');box.innerHTML='';
+  [['p1','1P (레드)','text-red-400'],['p2','2P (블루)','text-sky-400']].forEach(([pid,title,cls])=>{
+    const col=document.createElement('div');
+    col.className='bg-slate-900 p-3 rounded-xl border border-slate-700 space-y-2';
+    col.innerHTML='<div class="font-bold '+cls+'">'+title+'</div>';
+    ACTIONS.forEach(([act,label])=>{
+      const w=rebinding&&rebinding.pid===pid&&rebinding.act===act;
+      const row=document.createElement('div');row.className='flex justify-between items-center gap-2';
+      row.innerHTML='<span>'+label+'</span>';
+      const b=document.createElement('button');
+      b.className='min-w-[70px] px-2 py-1 rounded border '+(w?'bg-amber-500 text-slate-900 border-black':'bg-slate-700 border-slate-600 hover:bg-slate-600');
+      b.textContent=w?'키 입력...':keyLabel(bindings[pid][act]);
+      b.onclick=()=>{rebinding={pid,act};renderBindings();};
+      row.appendChild(b);col.appendChild(row);
+    });
+    box.appendChild(col);
+  });
+}
+$('settingsBtn').onclick=()=>{
+  if(isGameRunning&&!isPaused)togglePause();
+  Object.keys(keys).forEach(k=>keys[k]=false);
+  renderBindings();$('settingsModal').classList.remove('hidden');
+};
+$('closeSettingsBtn').onclick=()=>{rebinding=null;$('settingsModal').classList.add('hidden');};
+$('resetBindingsBtn').onclick=()=>{bindings=JSON.parse(JSON.stringify(DEFAULT_BINDINGS));saveBindings();rebinding=null;renderBindings();};
+$('ballSpeedRange').oninput=e=>{ballGravityScale=parseFloat(e.target.value);$('ballSpeedLabel').textContent=ballGravityScale.toFixed(1)+'x';};
+
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
